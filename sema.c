@@ -30,6 +30,7 @@ void* func(void* arg){
 
 int main(){
 
+	/*
 	int fd = shm_open("/my_shm", O_CREAT | O_RDWR , 0664);
 	if(fd==-1){
 		perror("err");
@@ -37,12 +38,13 @@ int main(){
 	}
 	
 	ftruncate(fd, 4096);
+	*/
 	
-	void* shm_mem = mmap(NULL, 4096, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+	void* shm_mem = mmap(NULL, 4096, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
 	
 	if(shm_mem == MAP_FAILED){
 		perror("err");
-		close(fd);
+		//close(fd);
 		return 2;
 	}
 	
@@ -91,9 +93,9 @@ int main(){
 	sem_destroy(sem);
 	
 	munmap(shm_mem,4096);
-	shm_unlink("/my_shm");
+	//shm_unlink("/my_shm");
 	
-	close(fd);
+	//close(fd);
 	
 	
 	
