@@ -9,20 +9,27 @@
 
 
 
-sem_t* sem;
-int* glob;
+typedef struct sem_and_data{
+	
+	sem_t* sem;
+	int* glob;
+
+}sem_and_data;
+
 
 void* func(void* arg){
 
-	sem_wait(sem);
+	sem_and_data* obj = (sem_and_data*)arg;
+
+	sem_wait(obj->sem);
 
 	for(int i=0; i<40; i++){
 	
-		(*glob)++;
-		printf("%d\n", *glob);
+		(*(obj->glob))++;
+		printf("%d\n", *(obj->glob));
 	}
 	
-	sem_post(sem);
+	sem_post(obj->sem);
 	
 	return NULL;
 }
@@ -48,12 +55,24 @@ int main(){
 		return 2;
 	}
 	
+	sem_and_data* obj= (sem_and_data*)calloc(1,sizeof(sem_and_data));
 	
+	
+	obj->sem=(sem_t*)shm_mem;
+	obj->glob=(int*)(shm_mem+sizeof(sem_t));
+	
+	sem_init(obj->sem,1,1);
+	*(obj->glob)=0;
+	
+	
+	
+	/*
 	sem = (sem_t*)shm_mem;
 	glob = (int*)(shm_mem+sizeof(sem_t));
 	
 	sem_init(sem, 1, 1);
 	*glob=0;
+	*/
 	
 	
 	int id = fork();
@@ -66,7 +85,7 @@ int main(){
 		pthread_t threads[20];
 	
 		for(int i=0; i<20; i++){
-			pthread_create(&threads[i], NULL, &func, NULL);
+			pthread_create(&threads[i], NULL, &func, obj);
 		}
 		
 		for(int i=0; i<20; i++){
@@ -78,7 +97,7 @@ int main(){
 		pthread_t threads[20];
 	
 		for(int i=0; i<20; i++){
-			pthread_create(&threads[i], NULL, &func, NULL);
+			pthread_create(&threads[i], NULL, &func, obj);
 		}
 		
 		for(int i=0; i<20; i++){
@@ -90,9 +109,12 @@ int main(){
 	wait(NULL);
 	
 	
-	sem_destroy(sem);
+	sem_destroy(obj->sem);
 	
 	munmap(shm_mem,4096);
+	
+	free(obj);
+	obj=NULL;
 	//shm_unlink("/my_shm");
 	
 	//close(fd);
