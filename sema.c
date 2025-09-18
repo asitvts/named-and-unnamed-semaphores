@@ -4,14 +4,128 @@
 #include <pthread.h>
 #include <semaphore.h>
 #include <fcntl.h>
+#include <sys/mman.h>
+#include <sys/wait.h>
+
+
+
+sem_t* sem;
+int* glob;
+
+void* func(void* arg){
+
+	sem_wait(sem);
+
+	for(int i=0; i<40; i++){
+	
+		(*glob)++;
+		printf("%d\n", *glob);
+	}
+	
+	sem_post(sem);
+	
+	return NULL;
+}
+
+
+int main(){
+
+	int fd = shm_open("/my_shm", O_CREAT | O_RDWR , 0664);
+	if(fd==-1){
+		perror("err");
+		return 1;
+	}
+	
+	ftruncate(fd, 4096);
+	
+	void* shm_mem = mmap(NULL, 4096, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+	
+	if(shm_mem == MAP_FAILED){
+		perror("err");
+		close(fd);
+		return 2;
+	}
+	
+	
+	sem = (sem_t*)shm_mem;
+	glob = (int*)(shm_mem+sizeof(sem_t));
+	
+	sem_init(sem, 1, 1);
+	*glob=0;
+	
+	
+	int id = fork();
+	
+	if(id==-1){
+		printf("fork failed\n");
+	}
+	
+	else if(id==0){
+		pthread_t threads[20];
+	
+		for(int i=0; i<20; i++){
+			pthread_create(&threads[i], NULL, &func, NULL);
+		}
+		
+		for(int i=0; i<20; i++){
+			pthread_join(threads[i], NULL);
+		}
+	}
+	else{
+	
+		pthread_t threads[20];
+	
+		for(int i=0; i<20; i++){
+			pthread_create(&threads[i], NULL, &func, NULL);
+		}
+		
+		for(int i=0; i<20; i++){
+			pthread_join(threads[i], NULL);
+		}
+	
+	}
+	
+	wait(NULL);
+	
+	
+	sem_destroy(sem);
+	
+	munmap(shm_mem,4096);
+	shm_unlink("/my_shm");
+	
+	close(fd);
+	
+	
+	
+	return 0;
+}
+
+
+
+
+
+
+
+
+
+
 
 
 /*
-int fd = shm_open("/my_shm", O_CREAT | O_RDWR, 0666);
-int fd2 = open("/tmp/myfile.txt", O_CREAT | O_RDWR, 0644);
+just highlighting the diff
+
+shm_open is backed by dev
+open is backed by disk
+
 */
 
 
+
+
+
+/*
+
+for named semaphore
 #define PATH "/mysem"
 
 int glob=0;
@@ -67,3 +181,6 @@ int main(){
 
 	return 0;
 }
+*/
+
+
